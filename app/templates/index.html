@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Autoscaling GCP</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .status.idle {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .status.active {
+            background: #ffebee;
+            color: #c62828;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-stop {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+        
+        .btn-stop:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(245, 87, 108, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .info {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+        
+        .info strong {
+            color: #333;
+        }
+        
+        .loading-indicator {
+            display: none;
+            margin-top: 20px;
+        }
+        
+        .loading-indicator.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Demo Autoscaling GCP</h1>
+        <p class="subtitle">Generador de Carga CPU con Pulumi</p>
+        
+        <div id="status" class="status idle">
+            ⚡ Sistema en Reposo
+        </div>
+        
+        <div class="button-group">
+            <button id="startBtn" class="btn-start" onclick="startLoad()">
+                ▶️ Iniciar Carga
+            </button>
+            <button id="stopBtn" class="btn-stop" onclick="stopLoad()" disabled>
+                ⏹️ Detener Carga
+            </button>
+        </div>
+        
+        <div class="loading-indicator" id="loadingIndicator">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">Procesando algoritmos intensivos...</p>
+        </div>
+        
+        <div class="info">
+            <strong>💡 ¿Cómo funciona?</strong><br>
+            Al hacer clic en "Iniciar Carga", se ejecutan algoritmos que consumen mucho CPU:
+            <ul style="text-align: left; margin-top: 10px; padding-left: 20px;">
+                <li>Cálculo de números primos hasta 50,000</li>
+                <li>Secuencias de Fibonacci recursivas</li>
+                <li>Operaciones matemáticas intensivas</li>
+            </ul>
+            <br>
+            <strong>Cuando la carga supere el 60% de CPU, GCP creará nuevas instancias automáticamente.</strong>
+        </div>
+    </div>
+    
+    <script>
+        let statusCheckInterval;
+        
+        function updateUI(isLoading) {
+            const status = document.getElementById('status');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            
+            if (isLoading) {
+                status.className = 'status active';
+                status.textContent = '🔥 Carga CPU Alta - Ejecutando Algoritmos';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                loadingIndicator.classList.add('active');
+            } else {
+                status.className = 'status idle';
+                status.textContent = '⚡ Sistema en Reposo';
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                loadingIndicator.classList.remove('active');
+            }
+        }
+        
+        function startLoad() {
+            fetch('/start_load')
+                .then(response => response.json())
+                .then(data => {
+                    updateUI(data.loading);
+                    alert('✅ ' + data.message);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('❌ Error al iniciar la carga');
+                });
+        }
+        
+        function stopLoad() {
+            fetch('/stop_load')
+                .then(response => response.json())
+                .then(data => {
+                    updateUI(data.loading);
+                    alert('✅ ' + data.message);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('❌ Error al detener la carga');
+                });
+        }
+        
+        function checkStatus() {
+            fetch('/status')
+                .then(response => response.json())
+                .then(data => {
+                    updateUI(data.loading);
+                })
+                .catch(error => console.error('Error checking status:', error));
+        }
+        
+        // Verificar estado cada 3 segundos
+        statusCheckInterval = setInterval(checkStatus, 3000);
+        
+        // Verificar estado inicial
+        checkStatus();
+    </script>
+</body>
+</html>
