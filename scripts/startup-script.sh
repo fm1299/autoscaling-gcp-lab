@@ -34,4 +34,4 @@ systemctl daemon-reload
 systemctl enable webapp
 systemctl start webapp
 
-echo "✅ Aplicación Flask desplegada correctamente"
+echo "Aplicación Flask desplegada correctamente"
